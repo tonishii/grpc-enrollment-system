@@ -1,0 +1,17 @@
+syntax = "proto3";
+package enrollment;
+
+service CourseService {
+  rpc GetCourses (Empty) returns (CourseList);
+}
+
+service GradeService {
+  rpc GetGrades (StudentRequest) returns (GradeList);
+}
+
+message Empty {}
+message StudentRequest { string studentId = 1; }
+message Course { string id = 1; string code = 2; string title = 3; int32 slots = 4; }
+message CourseList { repeated Course courses = 1; }
+message Grade { string courseCode = 1; string grade = 2; }
+message GradeList { repeated Grade grades = 1; }
