@@ -1,9 +1,9 @@
 -- All accounts use password: "password123"
 INSERT INTO users (id, email, password_hash, full_name, role) VALUES
-  (1, 'john.doe@dlsu.edu.ph', '$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'Dr. John Doe', 'faculty'),
-  (2, 'jane.doe@dlsu.edu.ph', '$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'Prof. Jane Doe', 'faculty'),
-  (3, 'john_doe@dlsu.edu.ph', '$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'John Doe', 'student'),
-  (4, 'jane_doe@dlsu.edu.ph', '$2b$10$EixZaYVK1fsbw1ZfbX3OXePaWxn96p36WQoeG6Lruj3vjPGga31lW', 'Jane Doe', 'student')
+  (1, 'john.doe@dlsu.edu.ph', '$2b$10$mHf3btBqDH/LTH9e8y8U7OuBvspmp6K0GM.BsdHpbIqnMCqYsXCuy', 'Dr. John Doe', 'faculty'),
+  (2, 'jane.doe@dlsu.edu.ph', '$2b$10$mHf3btBqDH/LTH9e8y8U7OuBvspmp6K0GM.BsdHpbIqnMCqYsXCuy', 'Prof. Jane Doe', 'faculty'),
+  (3, 'john_doe@dlsu.edu.ph', '$2b$10$mHf3btBqDH/LTH9e8y8U7OuBvspmp6K0GM.BsdHpbIqnMCqYsXCuy', 'John Doe', 'student'),
+  (4, 'jane_doe@dlsu.edu.ph', '$2b$10$mHf3btBqDH/LTH9e8y8U7OuBvspmp6K0GM.BsdHpbIqnMCqYsXCuy', 'Jane Doe', 'student')
 ON CONFLICT (email) DO NOTHING;
 
 SELECT setval('users_id_seq', (SELECT COALESCE(MAX(id), 1) FROM users));

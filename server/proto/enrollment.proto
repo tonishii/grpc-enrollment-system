@@ -3,15 +3,60 @@ package enrollment;
 
 service CourseService {
   rpc GetCourses (Empty) returns (CourseList);
+  rpc EnrollStudent (EnrollRequest) returns (StatusResponse);
 }
 
 service GradeService {
   rpc GetGrades (StudentRequest) returns (GradeList);
+  rpc UploadGrade (UploadGradeRequest) returns (StatusResponse);
 }
 
 message Empty {}
-message StudentRequest { string studentId = 1; }
-message Course { string id = 1; string code = 2; string title = 3; int32 slots = 4; }
-message CourseList { repeated Course courses = 1; }
-message Grade { string courseCode = 1; string grade = 2; }
-message GradeList { repeated Grade grades = 1; }
+
+message Course {
+  int32 id = 1;
+  string code = 2;
+  string title = 3;
+  string description = 4;
+  int32 maxSlots = 5;
+  int32 enrolledCount = 6;
+  bool isOpen = 7;
+}
+
+message CourseList {
+  repeated Course courses = 1;
+}
+
+message EnrollRequest {
+  int32 studentId = 1;
+  int32 courseId = 2;
+}
+
+message StudentRequest {
+  int32 studentId = 1;
+}
+
+message Grade {
+  int32 id = 1;
+  string courseCode = 2;
+  string courseTitle = 3;
+  string grade = 4;
+  string term = 5;
+}
+
+message GradeList {
+  repeated Grade grades = 1;
+}
+
+message UploadGradeRequest {
+  int32 studentId = 1;
+  int32 courseId = 2;
+  string grade = 3;
+  string term = 4;
+  int32 facultyId = 5;
+}
+
+message StatusResponse {
+  bool success = 1;
+  string message = 2;
+}
