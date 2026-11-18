@@ -1,13 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
-import { demo, messageOf, uploadGrades } from '../portal'
+import { messageOf, uploadGrades } from '../portal'
 import type { ImportRow, Session } from '../portal'
 import { Icon } from './Icon'
 
 const codeHeader = 'studentId,courseCode,grade,term'
 const idHeader = 'studentId,courseId,grade,term'
-const sample = demo
-  ? codeHeader + '\n3,CCPROG3,1.25,First semester 2026-2027\n'
-  : idHeader + '\n4,2,1.25,1st Sem 2026-2027\n'
+const sample = idHeader + '\n4,2,1.25,1st Sem 2026-2027\n'
 const isId = (text: string) =>
   /^\d+$/.test(text) && Number(text) > 0 && Number(text) <= 2147483647
 
@@ -106,11 +104,6 @@ export function GradeUpload({ session }: { session: Session }) {
         <Icon name="file" size={16} />
         Download sample CSV
       </a>
-      {demo && (
-        <p className="hint">
-          The sample uses an enrolled student from this demo workspace.
-        </p>
-      )}
       <label className="file-input">
         <Icon name="upload" size={25} />
         <span>Select a CSV file</span>

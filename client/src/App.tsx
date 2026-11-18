@@ -1,16 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
-import {
-  demo,
-  getCourses,
-  getDemoEnrollment,
-  getGrades,
-  messageOf,
-  readSession,
-  refreshSession,
-  semester,
-  year,
-} from './portal'
+import { getCourses, getGrades, messageOf, readSession, refreshSession } from './portal'
 import type { Course, Session } from './portal'
 import { Icon } from './components/Icon'
 import { Header } from './components/Header'
@@ -20,6 +10,7 @@ import { Login } from './components/Login'
 import { GradeUpload } from './components/GradeUpload'
 
 export type Page = 'catalog' | 'enrollment' | 'grades'
+
 function locationPage(): Page {
   const hash = window.location.hash.slice(1)
   return hash === 'enrollment' || hash === 'grades' ? hash : 'catalog'
@@ -27,11 +18,7 @@ function locationPage(): Page {
 
 function useResource<T>(load: () => Promise<T>, enabled = true) {
   const [version, setVersion] = useState(0)
-  const [result, setResult] = useState<{
-    data?: T
-    error?: string
-    version: number
-  }>({ version: -1 })
+  const [result, setResult] = useState<{ data?: T, error?: string, version: number }>({ version: -1 })
   useEffect(() => {
     if (!enabled) return
     let active = true
@@ -46,15 +33,14 @@ function useResource<T>(load: () => Promise<T>, enabled = true) {
       active = false
     }
   }, [load, version, enabled])
+
   return {
     ...(result.version === version ? result : {}),
     retry: () => setVersion((v) => v + 1),
   }
 }
-function Resource<T>({
-  value,
-  children,
-}: {
+
+function Resource<T>({ value, children }: {
   value: { data?: T; error?: string; retry: () => void }
   children: (data: T) => ReactNode
 }) {
@@ -76,12 +62,7 @@ function Resource<T>({
   return children(value.data)
 }
 
-function Portal({
-  session,
-  changeSession,
-  notice,
-  announce,
-}: {
+function Portal({ session, changeSession, notice, announce }: {
   session: Session | null
   changeSession: (session: Session | null) => void
   notice: string
@@ -94,25 +75,22 @@ function Portal({
   const student = session?.user.role === 'student'
   const catalog = useResource(
     useCallback(() => getCourses(session), [session]),
-    (demo || !!session) &&
-      (page === 'catalog' || (!demo && student && page === 'enrollment')),
+    (!!session) &&
+      (page === 'catalog' || (student && page === 'enrollment')),
   )
-  const demoEnrollment = useResource(
-    getDemoEnrollment,
-    demo && student && page !== 'grades',
-  )
-  const enrollment = demo
-    ? demoEnrollment
-    : {
-        ...catalog,
-        data: catalog.data?.filter((course) =>
-          session?.confirmedCourseIds?.includes(course.id),
-        ),
-      }
+
+  const enrollment = {
+    ...catalog,
+    data: catalog.data?.filter((course) =>
+      session?.confirmedCourseIds?.includes(course.id),
+    ),
+  }
+
   const grades = useResource(
     useCallback(() => getGrades(session!), [session]),
     page === 'grades' && student,
   )
+
   useEffect(() => {
     const route = () => {
       setPage(locationPage())
@@ -122,25 +100,24 @@ function Portal({
     window.addEventListener('hashchange', route)
     return () => window.removeEventListener('hashchange', route)
   }, [])
+
   const title = {
     catalog: 'Course catalog',
-    enrollment: demo ? 'My enrollment' : 'Enrollment receipts',
+    enrollment: 'Enrollment receipts',
     grades: faculty ? 'Upload grades' : 'My grades',
   }[page]
   const subtitle =
     page === 'catalog'
       ? 'Explore courses and plan your enrollment for the semester.'
-      : page === 'enrollment'
-        ? demo
-          ? 'Review the courses in your current enrollment.'
-          : 'Courses the gateway confirmed during this sign-in.'
-        : faculty
-          ? 'Submit grade records for the courses you teach.'
-          : 'View your grades from previous academic terms.'
+      : page === 'enrollment' && faculty
+        ? 'Submit grade records for the courses you teach.'
+        : 'View your grades from previous academic terms.'
+
   const showLogin = () => {
     setSelected(null)
     setLoginOpen(true)
   }
+
   const recordsLink = (
     <a className="grade-link" href="#grades">
       <span className="grade-icon">
@@ -157,21 +134,14 @@ function Portal({
   )
   return (
     <>
-      <a
-        className="skip-link"
-        href="#main-content"
-        onClick={(e) => {
+      <a className="skip-link" href="#main-content" onClick={(e) => {
           e.preventDefault()
           document.getElementById('main-content')?.focus()
         }}
       >
         Skip to content
       </a>
-      <Header
-        page={page}
-        session={session}
-        showLogin={showLogin}
-        signedOut={(message) => {
+      <Header page={page} session={session} showLogin={showLogin} signedOut={(message) => {
           window.location.hash = 'catalog'
           changeSession(null)
           announce(message)
@@ -202,28 +172,18 @@ function Portal({
             </div>
             <h1>{title}</h1>
             <p>{subtitle}</p>
-            {demo && (
-              <div className="term">
-                <Icon name="calendar" size={15} />
-                {semester}
-                <i />
-                {year}
-              </div>
-            )}
           </div>
         </section>
+
         <div className="content-grid">
           <div className="primary-column">
-            {!session && (!demo || page !== 'catalog') ? (
+            {!session ? (
               <div className="empty-state">
                 <Icon name="book" size={27} />
                 <h2>
                   Sign in to view{' '}
-                  {page === 'catalog'
-                    ? 'the course catalog'
-                    : page === 'grades'
-                      ? 'your grades'
-                      : 'your enrollment'}
+                  {page === 'grades'
+                      ? 'your grades' : 'your enrollment'}
                 </h2>
                 <button className="primary" onClick={showLogin}>
                   Sign in
@@ -250,7 +210,7 @@ function Portal({
                       <div className="section-heading">
                         <Icon name="book" size={20} />
                         <h2>
-                          {demo ? 'Enrolled courses' : 'Confirmed this sign-in'}
+                          Confirmed this sign-in
                         </h2>
                         <span className="count">{courses.length}</span>
                       </div>
@@ -259,9 +219,7 @@ function Portal({
                       ) : (
                         <div className="empty-state">
                           <h3>
-                            {demo
-                              ? 'No enrolled courses yet'
-                              : 'No new confirmations this sign-in'}
+                            No new confirmations this sign-in
                           </h3>
                           <a href="#catalog" className="text-link">
                             Browse the catalog
@@ -332,7 +290,7 @@ function Portal({
                   <span className="summary-icon">
                     <Icon name="summary" size={19} />
                   </span>
-                  <h2>{demo ? 'Enrollment summary' : 'Enrollment receipts'}</h2>
+                  <h2>Enrollment receipts</h2>
                 </div>
                 <Resource value={enrollment}>
                   {(items) => (
@@ -343,25 +301,12 @@ function Portal({
                             {items.length.toString().padStart(2, '0')}
                           </strong>
                           <span>
-                            {demo
-                              ? 'Enrolled courses'
-                              : 'Confirmed this sign-in'}
+                            Confirmed this sign-in
                           </span>
                         </div>
-                        {demo && items.every((c) => c.units !== undefined) && (
-                          <div>
-                            <strong>
-                              {items
-                                .reduce((n, c) => n + (c.units || 0), 0)
-                                .toString()
-                                .padStart(2, '0')}
-                            </strong>
-                            <span>Total units</span>
-                          </div>
-                        )}
                       </div>
                       <h3 className="mini-heading">
-                        {demo ? 'Your courses' : 'Confirmed courses'}
+                        Confirmed courses
                       </h3>
                       {items.length ? (
                         <ul className="mini-list">
@@ -379,9 +324,7 @@ function Portal({
                         </ul>
                       ) : (
                         <p className="muted">
-                          {demo
-                            ? 'Your enrolled courses will appear here.'
-                            : 'New enrollments confirmed during this sign-in appear here.'}
+                          New enrollments confirmed during this sign-in appear here.
                         </p>
                       )}
                       <a
@@ -392,9 +335,7 @@ function Portal({
                       >
                         {page === 'enrollment'
                           ? 'Browse course catalog'
-                          : demo
-                            ? 'View my enrollment'
-                            : 'View receipts'}
+                          : 'View receipts'}
                         <Icon name="arrow" size={16} />
                       </a>
                     </>
@@ -421,7 +362,7 @@ function Portal({
       </main>
       <footer>
         <span>ChooChooBrains</span>
-        <span>{demo ? 'Demo workspace' : 'Academic portal'}</span>
+        <span>Academic portal</span>
       </footer>
       {selected && (
         <CourseDetails
@@ -433,12 +374,9 @@ function Portal({
           signIn={showLogin}
           saved={() => {
             catalog.retry()
-            if (demo) demoEnrollment.retry()
-            else {
-              const current = readSession()
-              if (current && current.token === session?.token)
-                changeSession(current)
-            }
+            const current = readSession()
+            if (current && current.token === session?.token)
+              changeSession(current)
             setSelected(null)
             announce('Enrolled in ' + selected.title + '.')
           }}
@@ -466,6 +404,7 @@ function Portal({
     </>
   )
 }
+
 export default function App() {
   const [session, setSession] = useState(readSession)
   const [notice, announce] = useState('')
@@ -474,10 +413,11 @@ export default function App() {
       setSession(null)
       announce('Your session has expired. Please sign in again.')
     }
+
     window.addEventListener('choochoobrains:expired', expired)
     let active = true
     const saved = readSession()
-    if (!demo && saved?.token) {
+    if (saved?.token) {
       refreshSession(saved)
         .then((current) => {
           if (active && current) setSession(current)
@@ -492,11 +432,13 @@ export default function App() {
       window.removeEventListener('choochoobrains:expired', expired)
     }
   }, [])
+
   useEffect(() => {
     if (!notice) return
     const timer = window.setTimeout(() => announce(''), 5500)
     return () => window.clearTimeout(timer)
   }, [notice])
+
   return (
     <Portal
       key={session?.user.id || 'guest'}

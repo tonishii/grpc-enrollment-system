@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
-import { demo, logout } from '../portal'
+import { logout } from '../portal'
 import type { Session } from '../portal'
 import { Brand, Icon } from './Icon'
 import type { IconName } from './Icon'
@@ -47,7 +47,7 @@ export function Header({
       ? [
           {
             page: 'enrollment' as const,
-            title: demo ? 'My enrollment' : 'Receipts',
+            title: 'Receipts',
             icon: 'book' as const,
           },
         ]
@@ -87,15 +87,6 @@ export function Header({
               <Icon name="down" size={14} />
             </summary>
             <div className="dropdown">
-              {demo && (
-                <>
-                  <span className="menu-label">Demo workspace</span>
-                  <button onClick={openLogin}>
-                    <Icon name="users" size={16} />
-                    Switch account
-                  </button>
-                </>
-              )}
               <button
                 disabled={signingOut}
                 onClick={async () => {

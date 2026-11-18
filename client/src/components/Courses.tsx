@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import type { Course, Session } from '../portal'
-import { demo, enroll, isOpen, messageOf } from '../portal'
+import { enroll, isOpen, messageOf } from '../portal'
 import { Dialog } from './Dialog'
 import { Icon } from './Icon'
 import type { IconName } from './Icon'
@@ -184,12 +184,10 @@ export function CourseDetails({
       {course.description && <p className="muted">{course.description}</p>}
       <div className="detail-meta">
         <Metadata course={course} />
-        {!demo && (
-          <p>
-            <span>Course ID</span>
-            <strong>{course.id}</strong>
-          </p>
-        )}
+        <p>
+          <span>Course ID</span>
+          <strong>{course.id}</strong>
+        </p>
         {course.instructor && (
           <p>
             <span>Faculty</span>

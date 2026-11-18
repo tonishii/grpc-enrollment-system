@@ -5,6 +5,7 @@ export type Session = {
   token?: string
   confirmedCourseIds?: string[]
 }
+
 type GatewayUser = { id: number; fullName: string; role: Role }
 type GatewayCourse = {
   id: number
@@ -42,93 +43,9 @@ export type ImportRow = Omit<GradeRow, 'courseCode'> &
   ({ courseCode: string } | { courseId: number })
 
 const apiUrl = (import.meta.env.VITE_API_BASE_URL || '/api').replace(/\/$/, '')
-export const demo = import.meta.env.MODE === 'demo'
-export const semester = 'First semester'
-export const year = 'AY 2026–2027'
-export const accounts: Record<Role, User> = {
-  student: { id: '3', name: 'John Doe', role: 'student' },
-  faculty: { id: '2', name: 'Jane Doe', role: 'faculty' },
-}
 
-const catalog: Course[] = [
-  {
-    id: '1',
-    code: 'STDISCM',
-    title: 'Distributed Systems',
-    slots: 24,
-    units: 3,
-    instructor: 'Dr. John Doe',
-    description:
-      'Explore fault tolerance, replication, and communication between services in a distributed system.',
-  },
-  {
-    id: '2',
-    code: 'STADVDB',
-    title: 'Database Management Systems',
-    slots: 18,
-    units: 3,
-    instructor: 'Prof. Jane Doe',
-    description:
-      'Study relational modeling, transaction processing, and query optimization.',
-  },
-  {
-    id: '3',
-    code: 'CSNETWK',
-    title: 'Computer Networks',
-    slots: 0,
-    units: 3,
-    instructor: 'Dr. John Doe',
-    description:
-      'Learn how network protocols, routing, and sockets connect computers.',
-  },
-  {
-    id: '4',
-    code: 'CCPROG3',
-    title: 'Object-Oriented Programming',
-    slots: 32,
-    units: 3,
-    instructor: 'Prof. Jane Doe',
-    description:
-      'Design software using classes, interfaces, and object-oriented patterns.',
-  },
-  {
-    id: '5',
-    code: 'HCI101',
-    title: 'Human–Computer Interaction',
-    slots: 12,
-    units: 3,
-    instructor: 'Dr. John Doe',
-    description:
-      'Apply usability research and interaction design to build accessible interfaces.',
-  },
-  {
-    id: '6',
-    code: 'CSSE101',
-    title: 'Software Engineering',
-    slots: 16,
-    units: 3,
-    instructor: 'Prof. Jane Doe',
-    description:
-      'Practice software design, testing, and delivery as part of a project team.',
-  },
-]
-type DemoRecords = { added: string[]; grades: GradeRow[] }
-const recordsKey = 'campusfolio.demo.records.v1'
-const sessionKey = demo
-  ? 'campusfolio.demo.session'
-  : 'campusfolio.session.' + apiUrl
-const initialEnrollment = ['4', '6']
-function records(): DemoRecords {
-  return JSON.parse(
-    localStorage.getItem(recordsKey) || '{"added":[],"grades":[]}',
-  )
-}
-function demoCourses(data: DemoRecords): Course[] {
-  return catalog.map((course) => ({
-    ...course,
-    slots: course.slots - Number(data.added.includes(course.id)),
-  }))
-}
+const sessionKey = 'campusfolio.session.' + apiUrl
+
 export const isOpen = (course: Course) =>
   course.slots > 0 && course.isOpen !== false
 export const messageOf = (error: unknown) =>
@@ -138,14 +55,13 @@ export const messageOf = (error: unknown) =>
 
 export function readSession(): Session | null {
   const saved = sessionStorage.getItem(sessionKey)
-  if (saved === null) return demo ? { user: accounts.student } : null
+  if (saved === null) return null
   try {
     const session = JSON.parse(saved) as Session | null
     if (
       !session?.user?.name ||
       !session.user.id ||
-      !['student', 'faculty'].includes(session.user.role) ||
-      (!demo && !session.token)
+      !['student', 'faculty'].includes(session.user.role)
     )
       return null
     return session
@@ -209,23 +125,18 @@ function gatewayUser(user?: GatewayUser): User {
 }
 
 export async function login(
-  role: Role,
   email: string,
   password: string,
 ): Promise<Session> {
-  let session: Session
-  if (demo) {
-    session = { user: accounts[role] }
-  } else {
-    const result = await request<{ token: string; user: GatewayUser }>(
-      '/auth/login',
-      undefined,
-      { email: email.trim(), password },
-    )
-    if (!result?.token)
-      throw new Error('The gateway did not return a session token.')
-    session = { token: result.token, user: gatewayUser(result.user) }
-  }
+  const result = await request<{ token: string; user: GatewayUser }>(
+    '/auth/login',
+    undefined,
+    { email: email.trim(), password },
+  )
+  if (!result?.token)
+    throw new Error('The gateway did not return a session token.')
+  const session = { token: result.token, user: gatewayUser(result.user) }
+
   sessionStorage.setItem(sessionKey, JSON.stringify(session))
   return session
 }
@@ -258,14 +169,13 @@ async function saveRecord(
 }
 export async function logout(session: Session) {
   try {
-    if (!demo) await request('/auth/logout', session.token, {})
+    await request('/auth/logout', session.token, {})
   } finally {
     sessionStorage.setItem(sessionKey, 'null')
   }
 }
 
 export async function getCourses(session: Session | null): Promise<Course[]> {
-  if (demo) return demoCourses(records())
   const courses = await request<GatewayCourse[]>('/courses', session?.token)
   if (!Array.isArray(courses))
     throw new Error('The gateway did not return a course list.')
@@ -278,78 +188,41 @@ export async function getCourses(session: Session | null): Promise<Course[]> {
     isOpen: c.isOpen,
   }))
 }
-export async function getDemoEnrollment(): Promise<Course[]> {
-  const data = records()
-  return demoCourses(data).filter((course) =>
-    [...initialEnrollment, ...data.added].includes(course.id),
-  )
-}
+
 export async function enroll(session: Session, courseId: string) {
   if (session.user.role !== 'student')
     throw new Error('Sign in as a student to enroll.')
-  if (!demo) {
-    await saveRecord('/courses/enroll', session.token, {
-      courseId: Number(courseId),
-    })
-    const current = readSession()
-    if (current && current.token === session.token) {
-      const ids = new Set(current.confirmedCourseIds)
-      ids.add(courseId)
-      sessionStorage.setItem(
-        sessionKey,
-        JSON.stringify({ ...current, confirmedCourseIds: [...ids] }),
-      )
-    }
-    return
-  }
-  const data = records()
-  const course = demoCourses(data).find((item) => item.id === courseId)
-  if (!course || !isOpen(course))
-    throw new Error('This course is no longer open.')
-  if ([...initialEnrollment, ...data.added].includes(courseId))
-    throw new Error('You are already enrolled in this course.')
-  data.added.push(courseId)
-  localStorage.setItem(recordsKey, JSON.stringify(data))
-}
-export async function getGrades(session: Session): Promise<Grade[]> {
-  if (!demo) {
-    const grades = await request<(Grade & { courseTitle: string })[]>(
-      '/grades',
-      session.token,
+
+  await saveRecord('/courses/enroll', session.token, {
+    courseId: Number(courseId),
+  })
+  const current = readSession()
+  if (current && current.token === session.token) {
+    const ids = new Set(current.confirmedCourseIds)
+    ids.add(courseId)
+    sessionStorage.setItem(
+      sessionKey,
+      JSON.stringify({ ...current, confirmedCourseIds: [...ids] }),
     )
-    if (!Array.isArray(grades))
-      throw new Error('The gateway did not return a grade list.')
-    return grades.map(({ courseCode, courseTitle, grade, term }) => ({
-      courseCode,
-      title: courseTitle,
-      grade,
-      term,
-    }))
   }
-  const previous = [
-    {
-      courseCode: 'CCPROG2',
-      title: 'Programming with Linear Data Structures',
-      grade: '1.25',
-      term: 'Second semester · AY 2025–2026',
-    },
-    {
-      courseCode: 'CCICOMP',
-      title: 'Introduction to Computing',
-      grade: '1.50',
-      term: 'First semester · AY 2025–2026',
-    },
-  ]
-  return [
-    ...records()
-      .grades.filter((row) => row.studentId === session.user.id)
-      .map((row) => ({
-        ...row,
-        title: catalog.find((course) => course.code === row.courseCode)?.title,
-      })),
-    ...previous,
-  ]
+  return
 }
+
+export async function getGrades(session: Session): Promise<Grade[]> {
+  const grades = await request<(Grade & { courseTitle: string })[]>(
+    '/grades',
+    session.token,
+  )
+  if (!Array.isArray(grades))
+    throw new Error('The gateway did not return a grade list.')
+  return grades.map(({ courseCode, courseTitle, grade, term }) => ({
+    courseCode,
+    title: courseTitle,
+    grade,
+    term,
+  }))
+}
+
 export async function uploadGrades(
   session: Session,
   rows: ImportRow[],
@@ -359,76 +232,40 @@ export async function uploadGrades(
 ) {
   if (session.user.role !== 'faculty')
     throw new Error('Sign in as faculty to upload grades.')
-  if (!demo) {
-    const remaining = rows.slice(start)
-    // A file using numeric IDs needs only the grades service.
-    const courses = remaining.some((row) => 'courseCode' in row)
-      ? await getCourses(session)
-      : []
-    const byCode = new Map(
-      courses.map((c) => [c.code.toUpperCase(), Number(c.id)]),
-    )
-    const payloads = remaining.map((row, index) => {
-      const courseId =
-        'courseId' in row ? row.courseId : byCode.get(row.courseCode)
-      if (!courseId)
-        throw new Error(
-          'Unknown course code in record ' + (start + index + 1) + '.',
-        )
-      return {
-        studentId: Number(row.studentId),
-        courseId,
-        grade: row.grade,
-        term: row.term,
-      }
-    })
-    for (const [index, payload] of payloads.entries()) {
-      signal.throwIfAborted()
-      try {
-        await saveRecord('/grades/upload', session.token, payload, signal)
-      } catch (error) {
-        throw new Error(
-          'Record ' + (start + index + 1) + ': ' + messageOf(error),
-          { cause: error },
-        )
-      }
-      confirmed(start + index + 1)
-    }
-    return
-  }
-  const data = records()
-  for (const [index, row] of rows.entries()) {
-    const course = catalog.find((item) =>
-      'courseCode' in row
-        ? item.code === row.courseCode
-        : item.id === String(row.courseId),
-    )
-    if (course?.instructor !== 'Prof. Jane Doe')
+
+  const remaining = rows.slice(start)
+  // A file using numeric IDs needs only the grades service.
+  const courses = remaining.some((row) => 'courseCode' in row)
+    ? await getCourses(session)
+    : []
+  const byCode = new Map(
+    courses.map((c) => [c.code.toUpperCase(), Number(c.id)]),
+  )
+  const payloads = remaining.map((row, index) => {
+    const courseId =
+      'courseId' in row ? row.courseId : byCode.get(row.courseCode)
+    if (!courseId)
       throw new Error(
-        'Row ' + (index + 2) + ' must use a course assigned to your account.',
+        'Unknown course code in record ' + (start + index + 1) + '.',
       )
-    if (
-      row.studentId !== accounts.student.id ||
-      ![...initialEnrollment, ...data.added].includes(course.id)
-    ) {
-      throw new Error(
-        'The student in row ' +
-          (index + 2) +
-          ' is not enrolled in this course.',
-      )
-    }
-    data.grades = data.grades.filter(
-      (g) =>
-        g.studentId !== row.studentId ||
-        g.courseCode !== course.code ||
-        g.term !== row.term,
-    )
-    data.grades.unshift({
-      studentId: row.studentId,
-      courseCode: course.code,
+    return {
+      studentId: Number(row.studentId),
+      courseId,
       grade: row.grade,
       term: row.term,
-    })
+    }
+  })
+  for (const [index, payload] of payloads.entries()) {
+    signal.throwIfAborted()
+    try {
+      await saveRecord('/grades/upload', session.token, payload, signal)
+    } catch (error) {
+      throw new Error(
+        'Record ' + (start + index + 1) + ': ' + messageOf(error),
+        { cause: error },
+      )
+    }
+    confirmed(start + index + 1)
   }
-  localStorage.setItem(recordsKey, JSON.stringify(data))
+  return
 }
