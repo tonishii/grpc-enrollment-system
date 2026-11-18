@@ -30,7 +30,7 @@
   "scripts": {
     "client": "npm --prefix client run dev",
     "server": "npm --prefix server run dev",
-    "dev": "concurrently -n CLENT,GATEWAY,COURSES,GRADES -c cyan,green,yellow,magenta \"npm --prefix client run dev\" \"npm --prefix server run dev:gateway\" \"npm --prefix server run dev:courses\" \"npm --prefix server run dev:grades\""
+    "dev": "concurrently -n CLIENT,GATEWAY,COURSES,GRADES -c cyan,green,yellow,magenta \"npm --prefix client run dev -- --mode gateway\" \"npm --prefix server run dev:gateway\" \"npm --prefix server run dev:courses\" \"npm --prefix server run dev:grades\""
   },
   "repository": {
     "type": "git",
