@@ -4,7 +4,7 @@ import path from "path";
 import { eq, and, desc } from "drizzle-orm";
 import "dotenv/config";
 
-import { db, pool } from "./db/index.js";
+import { closeDatabasePool, db } from "./db/index.js";
 import { courses, enrollments, grades } from "./db/schema.js";
 
 const PROTO_PATH = path.join(import.meta.dirname, "../proto/enrollment.proto");
@@ -157,8 +157,13 @@ server.bindAsync(
 
 const shutdown = () => {
   server.tryShutdown(async () => {
-    await pool.end();
-    process.exit(0);
+    try {
+      await closeDatabasePool();
+      process.exit(0);
+    } catch (error) {
+      console.error("[gRPC Node] Failed to close database pool", error);
+      process.exit(1);
+    }
   });
 };
 
