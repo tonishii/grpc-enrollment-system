@@ -1,0 +1,97 @@
+services:
+  # Node 5: PostgreSQL Persistence Layer
+  db:
+    image: postgres:16-alpine
+    container_name: enrollment-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-postgres}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_DB: ${POSTGRES_DB:-enrollment_db}
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./server/script/02-schema.sql:/docker-entrypoint-initdb.d/02-schema.sql:ro
+      - ./server/script/03-seed.sql:/docker-entrypoint-initdb.d/03-seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-enrollment_db}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - enrollment-net
+
+  # Node 3: Courses & Enrollment gRPC Node
+  courses-node:
+    build: ./server
+    container_name: enrollment-courses-node
+    command: npm run start:courses
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-enrollment_db}
+      COURSES_GRPC_PORT: 50051
+    ports:
+      - "50051:50051"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - enrollment-net
+
+  # Node 4: Grades gRPC Node
+  grades-node:
+    build: ./server
+    container_name: enrollment-grades-node
+    command: npm run start:grades
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-enrollment_db}
+      GRADES_GRPC_PORT: 50052
+    ports:
+      - "50052:50052"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - enrollment-net
+
+  # Node 2: API Gateway & Auth Node
+  gateway:
+    build: ./server
+    container_name: enrollment-gateway
+    command: npm run start:gateway
+    restart: unless-stopped
+    environment:
+      PORT: 3000
+      DATABASE_URL: postgresql://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@db:5432/${POSTGRES_DB:-enrollment_db}
+      JWT_SECRET: ${JWT_SECRET:-super-secret-change-me-for-demo}
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173,http://127.0.0.1:5173}
+      COURSES_GRPC_TARGET: courses-node:50051
+      GRADES_GRPC_TARGET: grades-node:50052
+    ports:
+      - "3000:3000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - enrollment-net
+
+  # Node 1: MVC View Node (React + Nginx)
+  client:
+    build: ./client
+    container_name: enrollment-client
+    restart: unless-stopped
+    environment:
+      GATEWAY_TARGET: http://gateway:3000
+    ports:
+      - "5173:80"
+    networks:
+      - enrollment-net
+
+networks:
+  enrollment-net:
+    driver: bridge
+
+volumes:
+  pg_data:

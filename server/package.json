@@ -7,6 +7,9 @@
     "dev:gateway": "tsx watch src/index.ts",
     "dev:courses": "tsx watch src/coursesNode.ts",
     "dev:grades": "tsx watch src/gradesNode.ts",
+    "start:gateway": "tsx src/index.ts",
+    "start:courses": "tsx src/coursesNode.ts",
+    "start:grades": "tsx src/gradesNode.ts",
     "db:push": "drizzle-kit push",
     "dev": "npx concurrently -n GATEWAY,COURSES,GRADES -c green,yellow,magenta \"npm run dev:gateway\" \"npm run dev:courses\" \"npm run dev:grades\""
   },

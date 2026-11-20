@@ -1,23 +1,33 @@
+import "dotenv/config";
 import express from "express";
 import cors from "cors";
-import dotenv from "dotenv";
 
 import authRoutes from "./routes/auth.routes.js";
 import coursesRoutes from "./routes/courses.routes.js";
 import gradesRoutes from "./routes/grades.routes.js";
 
-dotenv.config();
-
 if (!process.env.CLIENT_URL) {
   throw new Error("CLIENT_URL is missing in environment variables");
 }
 
+const allowedOrigins = process.env.CLIENT_URL.split(",").map((o) => o.trim());
+
 const app = express();
-app.use(cors({
-  origin: process.env.CLIENT_URL,
-  credentials: true,
-}));
+app.use(
+  cors({
+    origin: allowedOrigins.includes("*") ? true : allowedOrigins,
+    credentials: true,
+  }),
+);
 app.use(express.json());
+
+app.get("/api/health", (_req, res) => {
+  res.json({
+    status: "ok",
+    service: "api-gateway",
+    timestamp: new Date().toISOString(),
+  });
+});
 
 app.use("/api/auth", authRoutes);
 app.use("/api/courses", coursesRoutes);
