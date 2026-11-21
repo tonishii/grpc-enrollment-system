@@ -1,0 +1,4 @@
+FROM postgres:16-alpine
+
+COPY --chmod=0755 00-replication.sh /docker-entrypoint-initdb.d/
+COPY --chmod=0644 02-schema.sql 03-seed.sql /docker-entrypoint-initdb.d/

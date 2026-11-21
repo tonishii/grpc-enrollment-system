@@ -12,4 +12,7 @@ SELECT format('CREATE ROLE %I WITH REPLICATION LOGIN ENCRYPTED PASSWORD %L', :'r
 WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = :'replication_user')\gexec
 SQL
 
-echo "host replication ${REPLICATION_USER} all scram-sha-256" >> "$PGDATA/pg_hba.conf"
+replication_rule="host replication ${REPLICATION_USER} all scram-sha-256"
+if ! grep -Fxq "$replication_rule" "$PGDATA/pg_hba.conf"; then
+  printf '%s\n' "$replication_rule" >> "$PGDATA/pg_hba.conf"
+fi

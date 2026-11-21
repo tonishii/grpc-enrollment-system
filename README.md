@@ -44,6 +44,27 @@
 
    It should return `t` before promotion.
 
+### Repairing an interrupted first startup
+
+PostgreSQL only runs initialization scripts when it creates the data directory. If an earlier startup stopped before creating the tables, rebuild the primary image:
+
+```bash
+docker compose up -d --build db
+```
+
+Once `docker compose exec db pg_isready -h 127.0.0.1` reports that PostgreSQL is accepting connections, run the bundled scripts against the existing primary volume:
+
+```bash
+docker compose exec -T --user postgres db bash -ec '
+  bash /docker-entrypoint-initdb.d/00-replication.sh
+  psql -X -v ON_ERROR_STOP=1 --single-transaction -U "$POSTGRES_USER" -d "$POSTGRES_DB" \
+    -f /docker-entrypoint-initdb.d/02-schema.sql \
+    -f /docker-entrypoint-initdb.d/03-seed.sql
+  pg_ctl -D "$PGDATA" reload
+'
+docker compose up -d
+```
+
 ## Running the App w/o Docker
 For all nodes meaning frontend backend and grpc nodes:
 ```bash
