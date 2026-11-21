@@ -11,10 +11,40 @@
 * **PostgreSQL** (v15 or higher)
 * Docker
 
-## Build
-u should alr know how to build
 
-## Running the App
+## First-time setup
+
+1. Copy `.env.example` to `.env`.
+2. Change `POSTGRES_PASSWORD`, `REPLICATION_PASSWORD`, and `JWT_SECRET` to strong unique values. Keep the replication credentials consistent between the primary and standby.
+3. Start the stack:
+
+   ```bash
+   docker compose up -d --build
+   ```
+
+4. Confirm both databases are healthy:
+
+   ```bash
+   docker compose ps
+   docker compose exec db pg_isready
+   docker compose exec db-standby pg_isready
+   ```
+
+5. Confirm streaming replication from the primary:
+
+   ```bash
+   docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT application_name, state, sync_state, sent_lsn, replay_lsn FROM pg_stat_replication;"'
+   ```
+
+   The standby should appear with `state = 'streaming'`. To confirm the standby is in recovery mode:
+
+   ```bash
+   docker compose exec db-standby sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT pg_is_in_recovery();"'
+   ```
+
+   It should return `t` before promotion.
+
+## Running the App w/o Docker
 For all nodes meaning frontend backend and grpc nodes:
 ```bash
 npm run dev # Should be from root dir (script in the package.json)
@@ -55,8 +85,10 @@ grpc-enrollment-system/
     │   ├── db.ts               # PostgreSQL connection pool
     │   └── index.ts            # Express & gRPC server entry point
     ├── package.json
-    └── tsconfig.json
+    └── tsconfig.jso
+    n
 ```
+
 ## Redundant PostgreSQL persistence (primary + standby)
 
 The Compose deployment includes two PostgreSQL 16 nodes:
@@ -65,38 +97,6 @@ The Compose deployment includes two PostgreSQL 16 nodes:
 - `db-standby` is a physical streaming standby with hot-standby reads enabled and its own `pg_standby_data` volume. It is bootstrapped with `pg_basebackup` and follows the primary using a physical replication slot.
 
 All application writes continue to go to the primary. PostgreSQL streams WAL changes to the standby. The standby is **not automatically promoted**: this implementation provides a redundant replicated copy and a documented manual failover procedure, not zero-downtime automatic HA.
-
-### First-time setup
-
-1. Copy `.env.example` to `.env`.
-2. Change `POSTGRES_PASSWORD`, `REPLICATION_PASSWORD`, and `JWT_SECRET` to strong unique values. Keep the replication credentials consistent between the primary and standby.
-3. Start the stack:
-
-   ```bash
-   docker compose up -d --build
-   ```
-
-4. Confirm both databases are healthy:
-
-   ```bash
-   docker compose ps
-   docker compose exec db pg_isready
-   docker compose exec db-standby pg_isready
-   ```
-
-5. Confirm streaming replication from the primary:
-
-   ```bash
-   docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT application_name, state, sync_state, sent_lsn, replay_lsn FROM pg_stat_replication;"'
-   ```
-
-   The standby should appear with `state = 'streaming'`. To confirm the standby is in recovery mode:
-
-   ```bash
-   docker compose exec db-standby sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT pg_is_in_recovery();"'
-   ```
-
-   It should return `t` before promotion.
 
 ## PostgreSQL connection pooling
 
@@ -161,7 +161,7 @@ Set `DB_POOL_METRICS_INTERVAL_MS=0` to disable periodic pool-stat logging. These
 3. Inspect connections on PostgreSQL. The `application_name` value identifies which service owns each connection:
 
    ```bash
-   docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT application_name, state, count(*) FROM pg_stat_activity WHERE datname = current_database() GROUP BY application_name, state ORDER BY application_name, state;"' 
+   docker compose exec db sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -c "SELECT application_name, state, count(*) FROM pg_stat_activity WHERE datname = current_database() GROUP BY application_name, state ORDER BY application_name, state;"'
    ```
 
 4. Adjust each service's pool maximum based on observed concurrency and PostgreSQL capacity, then recreate the services:
